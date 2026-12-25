@@ -1,0 +1,16 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Trashonaut Studio 0.2</title>
+<style>
+body{margin:0;background:#101823;color:#eef6ff;font:15px "Segoe UI",sans-serif}
+iframe{border:0;position:fixed;inset:0;width:100%;height:100%}
+dialog{background:#15202e;color:inherit;border:1px solid #42536a;border-radius:12px;width:min(580px,85vw);padding:24px}
+dialog::backdrop{background:#020811bd}h2{margin:0;color:#60e2c0}
+select,button{background:#233245;border:1px solid #476078;color:inherit;padding:9px;border-radius:7px;font:inherit;cursor:pointer}
+select{max-width:100%}button:disabled{opacity:.5}#activate{background:#60e2c0;color:#101823}
+#status{color:#ffca64}small{color:#c4d2df}p{line-height:1.55}
+</style><body>
+<dialog id="versions"><h2>Spielversion für Testflüge</h2><p id="current"></p>
+<select id="choice" aria-label="Spielversion"></select> <button id="check">GitHub prüfen</button>
+<p><label><input type="checkbox" id="automatic"> Beim Öffnen nach neuen Versionen suchen</label></p>
+<small>Quelle ist sschermer/Trashonaut. Ein Wechsel lädt Spielcode, Grafik und Ton. Entwurf und Ausrüstung bleiben erhalten. Die Bearbeitungshistorie beginnt neu. „Neu“ lädt die Originalstrecke der gewählten Version.</small>
+<p id="status" role="status"></p><button id="activate">Version übernehmen</button> <button id="close">Zurück</button></dialog>
+<script>/*BOOT*/</script></body></html>

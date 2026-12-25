@@ -1,17 +1,17 @@
-const setup={gear:T.parts.map(()=>0),special:T.fresh().special,items:[-1,-1,-1],seed:123,custom:0,x:0,height:0,vx:45,vy:16,angle:20,power:100};
+const setup={noItems:false,gear:T.parts.map(()=>0),special:T.fresh().special,items:[-1,-1,-1],seed:123,custom:0,x:0,height:0,vx:45,vy:16,angle:20,power:100};
 (()=>{
  const S=window.studio,{$,on,msg,modal,field,download,upload,load,saveLocal,reports}=S;
  const clone=structuredClone,range=n=>Array.from({length:n+1},(_,i)=>i);
  function summary(){
   $('summary').textContent=(setup.custom?'Ab '+setup.x+' m':'Katapult')+' · '+setup.gear.reduce((a,b)=>a+b,0)+' Stufen · Seed '+setup.seed;
-  saveLocal('setup',setup);S.paintTrack()
+  $('noItems').checked=setup.noItems;if(window.readyForStudio)saveLocal('setup',setup);S.paintTrack()
  }
  function apply(data){
   const v=data.setup||data,a=v.special||T.fresh().special;
   if(!Array.isArray(v.gear)||v.gear.length!==T.parts.length||!T.parts.every((_,i)=>range(T.cap(i)).includes(v.gear[i]))||
    !Array.isArray(a.slots)||a.slots.length!==3||!a.slots.every((i,j)=>i===-1||(Number.isInteger(i)&&T.tech[i]&&(j===2||T.tech[i].slot===j)&&a.slots.indexOf(i)===j))||
    !T.tech.every((m,i)=>range(m.prices.length).includes(a.levels[i])&&range(m.prices.length).includes(a.owned[i])&&a.levels[i]<=a.owned[i]))throw Error('Ausrüstung nicht kompatibel');
-  const next=clone(setup);next.gear=v.gear.slice();next.special=clone(a);
+  const next=clone(setup);next.noItems=v.noItems===true;next.gear=v.gear.slice();next.special=clone(a);
   for(const [k,,lo,hi] of startFields)if(k in v){if(!Number.isFinite(v[k])||v[k]<lo||v[k]>hi)throw Error(k);next[k]=v[k]}
   if([0,1].includes(v.custom))next.custom=v.custom;
   if(Array.isArray(v.items)&&v.items.length===3&&v.items.every(i=>i===-1||T.manual(i)))next.items=v.items.slice();
@@ -45,14 +45,14 @@ const setup={gear:T.parts.map(()=>0),special:T.fresh().special,items:[-1,-1,-1],
   p=group('Manuelle Startitems');setup.items.forEach((v,j)=>field(p,'Platz '+(j+1),v,i=>{setup.items[j]=i;summary()},[[-1,'Leer'],...T.items.map((a,i)=>[i,a[0]]).filter(([i])=>T.manual(i))]));
   $('modal').scrollTop=scroll
  }
- on('config',configure);on('jump',()=>{setup.custom=1;setup.x=S.tr.starts[S.idx];summary();msg('Freier Start bei '+setup.x+' m')});
+ $('noItems').onchange=e=>{setup.noItems=e.target.checked;summary()};on('config',configure);on('jump',()=>{setup.custom=1;setup.x=S.tr.starts[S.idx];summary();msg('Freier Start bei '+setup.x+' m')});
  $('overlay').onchange=S.paintTrack;
- function series(auto){return {schema:1,auto,world:S.doc,setup:clone(setup),runs:[],maxAlt:0}}
+ function series(auto){return {schema:2,engine:engineInfo,auto,world:S.doc,setup:clone(setup),runs:[],maxAlt:0}}
  function prepare(batch,n,auto){
   const v=batch.setup,track=auto?batch.track:S.tr,car=new T.Run(v.gear,v.seed+n,auto?()=>{}:eventMsg,track,v.special);
   if(auto||v.custom)car.launch(v.custom?1:v.power/100);
   if(v.custom)Object.assign(car,{x:v.x,best:v.x,y:car.h(v.x)+v.height,vx:v.vx,vy:v.vy,a:v.angle*PI/180,top:abs(v.vx),lastZone:T.zone(v.x),marker:track.index(v.x)});
-  car.slots.splice(0,3,...v.items.map(i=>i<0?null:i));
+  if(v.noItems){car.marker=track.markers.length;car.funds=()=>{car.pickups.length=0};car.slots.fill(null)}else car.slots.splice(0,3,...v.items.map(i=>i<0?null:i));
   const trace=[],contacts=[],land=car.land.bind(car);let tick=0,peak=0,speed=0;
   car.land=()=>{const before=car.speed;land();contacts.push({x:car.x,errorDeg:car.error*180/PI,impact:car.impact,lossJkg:(before**2-car.speed**2)/2})};
   function record(){
@@ -69,10 +69,10 @@ const setup={gear:T.parts.map(()=>0),special:T.fresh().special,items:[-1,-1,-1],
  }
  function stats(b){
   const a=b.runs.map(r=>r.best),avg=round(a.reduce((x,y)=>x+y,0)/a.length),rate=x=>round(a.filter(y=>y>=x).length*100/a.length);
-  return {avg,rate,low:round(min(...a)),high:round(max(...a))}
+  a.sort((x,y)=>x-y);const median=round((a[floor(a.length/2)]+a[floor((a.length-1)/2)])/2);return {median,avg,rate,low:round(min(...a)),high:round(max(...a))}
  }
  function publish(b){
-  delete b.track;reports.unshift(b);if(reports.length>20)reports.pop();S.active=b;
+  const s=stats(b);b.statistics={avg:s.avg,median:s.median,min:s.low,max:s.high,portalPercent:s.rate(b.world.portal)};delete b.track;reports.unshift(b);if(reports.length>20)reports.pop();S.active=b;
   const {avg,low,high,rate}=stats(b);
   $('stats').textContent=b.runs.length+' × '+(b.auto?'Automatik':'Manuell')+' · Ø '+avg+' m · '+low+'–'+high+' m · Portal '+rate(b.world.portal)+' % · '+b.runs[0].end;
   msg('Test beendet · blaue Linien zeigen bis zu 20 Flugbahnen');S.paintTrack()
@@ -81,9 +81,16 @@ const setup={gear:T.parts.map(()=>0),special:T.fresh().special,items:[-1,-1,-1],
  let batch=null;
  on('sim',()=>{
   if(batch){batch.cancel=true;return}if(!valid())return;
-  const b=batch=series(true),total=+$('count').value;b.track=S.tr;
+  const original=S.doc,first=series(true),total=+$('count').value;first.track=S.tr;
+  let b=first,second=null;
+  if($('pair').checked){
+   if(!$('other').reportValidity()||!$('other').value)return msg('Reibung von 0,01 bis 20 eingeben',true);
+   second=series(true);second.world=clone(original);second.world.physics.friction=+$('other').value;
+   try{second.track=Track.compile(second.world)}catch(e){return msg(e.message,true)}
+  }
+  batch=first;
   function next(){
-   if(b.cancel||b.world!==S.doc||window.testing){batch=null;$('sim').textContent='Simulieren';return}
+   if(first.cancel||original!==S.doc||window.testing){batch=null;$('sim').textContent='Simulieren';return}
    const car=prepare(b,b.runs.length,true);let tick=0,z=9;
    car.spawnAhead=()=>T.spawnLead(1080,z,z);
    while(!car.ended){
@@ -94,8 +101,17 @@ const setup={gear:T.parts.map(()=>0),special:T.fresh().special,items:[-1,-1,-1],
     car.step();car.lab.record()
    }
    car.lab.done();
-   if(b.runs.length<total){$('sim').textContent='Abbrechen '+b.runs.length+'/'+total;setTimeout(next,1)}
-   else{batch=null;$('sim').textContent='Simulieren';publish(b)}
+   if(b.runs.length<total){$('sim').textContent='Abbrechen '+(second?(first===b?'A ':'B '):'')+b.runs.length+'/'+total;setTimeout(next,1)}
+   else if(second&&b===first){b=second;setTimeout(next,1)}
+   else{
+    batch=null;$('sim').textContent='Simulieren';
+    if(!second)return publish(first);
+    const delta=round(second.runs.reduce((sum,r,i)=>sum+r.best-first.runs[i].best,0)/total);
+    const comparison={a:original.physics.friction,b:second.world.physics.friction,deltaMeters:delta};
+    first.comparison=second.comparison=comparison;
+    publish(second);publish(first);
+    $('stats').textContent='Je '+total+' Läufe · Reibung '+comparison.a+' → '+comparison.b+' · Ø '+first.statistics.avg+' → '+second.statistics.avg+' m · Δ '+(delta>0?'+':'')+delta+' m';
+   }
   }next()
  });
  function reportView(){
@@ -103,7 +119,7 @@ const setup={gear:T.parts.map(()=>0),special:T.fresh().special,items:[-1,-1,-1],
   if(!reports.length){p.textContent='Starte zuerst einen Testflug oder eine Simulation.';return}
   const tbl=document.createElement('table');p.append(tbl);
   function row(table,values){const line=table.insertRow();for(const v of values){const td=line.insertCell();if(v instanceof Node)td.append(v);else td.textContent=v}}
-  row(tbl,['Revision','Modus','Anzahl','Ø m','Min–Max','Portal','Details']);
+  row(tbl,['Engine','Rev.','Reibung','Items','Modus','n','Ø m','Median','Min–Max','Portal','Details']);
   const data=document.createElement('div');p.append(data);
   function details(b){
    const {rate}=stats(b),stops={},hits=b.runs.flatMap(v=>v.contacts);
@@ -111,7 +127,7 @@ const setup={gear:T.parts.map(()=>0),special:T.fresh().special,items:[-1,-1,-1],
    const top=Object.entries(stops).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([x,n])=>x+'–'+(+x+100)+' m ('+n+')').join(', ');
    data.replaceChildren();const info=document.createElement('p');
    const mean=k=>hits.length?(hits.reduce((s,v)=>s+abs(v[k]),0)/hits.length).toFixed(1):'–';
-   info.textContent='Seed '+b.setup.seed+' · '+b.world.milestones.map(x=>x+' m: '+rate(x)+' %').join(' · ')+' · Häufigste Endbereiche: '+top+' · '+hits.length+' Kontakte · Ø Winkelfehler '+mean('errorDeg')+'° · Ø absoluter Energiewechsel '+mean('lossJkg')+' J/kg';
+   info.textContent=b.engine.tag+' · '+b.engine.sha.slice(0,10)+' · Seed '+b.setup.seed+' · '+b.world.milestones.map(x=>x+' m: '+rate(x)+' %').join(' · ')+' · Häufigste Endbereiche: '+top+' · '+hits.length+' Kontakte · Ø Winkelfehler '+mean('errorDeg')+'° · Ø absoluter Energiewechsel '+mean('lossJkg')+' J/kg';
    const table=document.createElement('table');data.append(info,table);
    row(table,['Seed','Ende','Weite','Max. Höhe','Max. Tempo','Erste Landung','Zeit']);
    for(const v of b.runs)row(table,[v.seed,v.end,round(v.best)+' m',round(v.peak)+' m',round(v.speed)+' km/h',v.contacts.length?round(v.contacts[0].x)+' m':'–',v.seconds.toFixed(1)+' s'])
@@ -121,7 +137,7 @@ const setup={gear:T.parts.map(()=>0),special:T.fresh().special,items:[-1,-1,-1],
    for(const [n,f] of [['Details',()=>details(b)],['↓ JSON',()=>download('Bericht-R'+b.world.revision,{...b,columns:['x','y','kmh','seconds']})]]){
     const el=document.createElement('button');el.textContent=n;el.onclick=f;buttons.append(el)
    }
-   row(tbl,[b.world.revision,b.auto?'Auto':'Manuell',b.runs.length,avg,low+'–'+high,rate(b.world.portal)+' %',buttons])
+   row(tbl,[b.engine.tag,b.world.revision,b.world.physics.friction,b.setup.noItems?'Aus':'An',b.auto?'Auto':'Manuell',b.runs.length,avg,b.statistics.median,low+'–'+high,rate(b.world.portal)+' %',buttons])
   }details(reports[0])
  }
  on('reports',reportView);
@@ -147,6 +163,6 @@ const setup={gear:T.parts.map(()=>0),special:T.fresh().special,items:[-1,-1,-1],
   if(down&&/^Digit[1-4]$/.test(k))r.use(+k.slice(-1)-1)
  }
  window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);
- try{if(load('setup'))apply(load('setup'))}catch{}
- S.init();summary()
+ if(parent.bridge.profile)apply(parent.bridge.profile);else try{if(load('setup'))apply(load('setup'))}catch{}
+ S.init();summary();window.readyForStudio=true
 })();

@@ -16,7 +16,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sschermer/Trashonaut
-          ref: 1ce3fe19bcfd44f4384dfdcc29b821ac38884514
+          ref: b669fa2edf26fadf59e8e3c2a4ba8734b81b1145
+          fetch-depth: 0
           path: android
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -37,8 +38,8 @@ jobs:
         run: |
           set -eu
           file=Trashonaut-Studio.html
-          tag=v0.1.0
+          tag=v0.2.0
           sha256sum "$file" > "$file.sha256"
-          gh release create "$tag" "$file" "$file.sha256" --target "$GITHUB_SHA" --prerelease --title "Trashonaut Studio 0.1.0" --notes "Windows: HTML herunterladen und in Chrome oder Edge öffnen. Offline nutzbar. Streckenformat für Trashonaut 2.5.2."
+          gh release create "$tag" "$file" "$file.sha256" --target "$GITHUB_SHA" --prerelease --title "Trashonaut Studio 0.2.0" --notes "Windows: HTML herunterladen und in Chrome oder Edge öffnen. Offline nutzbar. Spielversion wählen, Reibung vergleichen und ohne Items testen. Enthält 2.5.4 und 2.5.3."
           curl -fsSL --retry 5 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$file" -o check.html
           cmp "$file" check.html

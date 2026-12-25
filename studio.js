@@ -10,13 +10,14 @@ function download(name,data){
 function upload(fn){
  const f=$('file');f.value='';f.onchange=async()=>{if(!f.files.length)return;try{fn(JSON.parse(await f.files[0].text()))}catch(e){alert('Datei ungültig: '+e.message)}};f.click()
 }
-let doc=Track.initial(),tr=Track.official,idx=1,anchor=1,span=650,origin=0,undo=[],redo=[],reports=[],active=null;
+let doc=Track.initial(),tr=Track.official,idx=1,anchor=1,span=650,origin=0,undo=[],redo=[],reports=parent.bridge.reports,active=null;
 const ms=()=>doc.modules,first=()=>min(idx,anchor),last=()=>max(idx,anchor),sel=()=>ms().slice(first(),last()+1);
 function install(d,i,j=i){
  const compiled=Track.compile(d);
  doc=d;tr=compiled;idx=clamp(i,0,d.modules.length-1);anchor=clamp(j,0,d.modules.length-1)
 }
-try{if(load('draft'))install(load('draft'),0)}catch{msg('Entwurf ungültig',true)}
+$('version').textContent='Engine '+engineInfo.tag;on('version',parent.bridge.show);
+if(parent.bridge.draft)install(parent.bridge.draft,0);else try{if(load('draft'))install(load('draft'),0)}catch{msg('Entwurf ungültig',true)}
 function snapshot(){return [doc,idx,anchor]}
 function commit(old){
  undo.push(old);if(undo.length>80)undo.shift();redo=[];active=null;$('stats').textContent='Strecke geändert · neue Testfahrt möglich';ok();saveLocal('draft',doc);focusSelection();render()
@@ -30,7 +31,7 @@ function replace(d){const old=snapshot();install(d,0);origin=0;commit(old)}
 function travel(a,b){if(!a.length)return;b.push(snapshot());install(...a.pop());active=null;saveLocal('draft',doc);focusSelection();render();ok();$('stats').textContent='Stand gewechselt'}
 on('undo',()=>travel(undo,redo));on('redo',()=>travel(redo,undo));
 on('new',()=>{if(confirm('Schrottplatz im Original laden?'))replace(Track.initial())});
-on('save',()=>download('Schrottplatz-R'+doc.revision,doc));
+on('save',()=>download('Schrottplatz-R'+doc.revision,{...doc,engine:engineInfo}));
 on('open',()=>upload(d=>replace(d.world||d)));
 on('backup',()=>{msg('Zwischenstand gesichert');saveLocal('backup',doc)});
 on('restore',()=>{const d=load('backup');if(d)replace(d);else msg('Kein Zwischenstand vorhanden',true)});
@@ -172,7 +173,7 @@ on('help',()=>{modal('Kurzanleitung').innerHTML=`
 <h3>Strecke</h3><p>Bausteine aus der Palette ziehen. Zum Umordnen den Namen oben im Diagramm ziehen. Klick wählt aus, Umschalt + Klick erweitert die Auswahl. Änderungen rechts gelten für alle ausgewählten Module. Ziehe die Fläche zum Verschieben oder die Übersicht unten zur Navigation.</p>
 <h3>Gelbe Punkte</h3><p>Mitte für Wölbung und Scheitel. Endpunkte für Höhe und Länge. Nachfolger rücken mit. Umschalt hält die Gesamtlänge durch Ausgleich beim Nachbarn konstant. Der Ursprung ist fest. Das Raster rundet die Bewegung in Metern. Die Spielkurven verbinden die Bausteine automatisch.</p>
 <h3>Test</h3><p>F5 startet. Leertaste halten und loslassen, Pfeiltasten für die Pedale, 1 bis 4 für Items. P pausiert, R wiederholt, Esc kehrt zurück. „Start hier“ setzt einen freien Start am gewählten Modul. Unter Ausrüstung zurück zum Katapult wechseln.</p>
-<h3>Dateien</h3><p>Strg + S speichert die Strecke für Android 2.5.2. Strg + O öffnet eine Strecke. Strg + Z / Y für Rückgängig und Wiederholen. Lokale Entwürfe sind browserabhängig. JSON separat sichern.</p>
+<h3>Dateien</h3><p>Strg + S speichert die Strecke mit der aktiven Spielversion. Strg + O öffnet eine Strecke. Strg + Z / Y für Rückgängig und Wiederholen. Lokale Entwürfe sind browserabhängig. JSON separat sichern.</p>
 <h3>Auswertung</h3><p>Die Automatik nutzt eine einfache Flugregelung. Sie ist kein Maß für menschliches Können. Gleiche Startwerte und Seeds für Vergleiche verwenden. Maximal 600 Sekunden je Lauf. Die letzten 20 Serien bleiben während der Sitzung verfügbar.</p>`});
 window.studio={$,on,msg,modal,field,download,upload,saveLocal,load,paintTrack,get doc(){return doc},get tr(){return tr},get idx(){return idx},reports,set active(v){active=v},get active(){return active},init(){render();ok();new ResizeObserver(paintTrack).observe(plot)},cancel};
 document.addEventListener('keydown',e=>{

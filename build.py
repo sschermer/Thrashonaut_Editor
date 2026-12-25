@@ -1,12 +1,22 @@
 from pathlib import Path
-import sys
-a=Path(sys.argv[1])/'assets'
-def read(p):return Path(p).read_text(encoding='utf8')
-game=read(a/'game.js')
-assert 'function frame(now){' in game
-game=game.replace('function frame(now){','function frame(now){if(!window.testing){prior=now;requestAnimationFrame(frame);return}')
-game=game.replace("function back(){","function back(){if(window.testing&&state==='launch'){window.exitStudioTest();return true}")
-sources=[read(a/(n+'.js')) for n in ('track','engine','art','sound','launch')]+[game,read('studio.js'),read('testdrive.js')]
-assert all('</script' not in s.lower() for s in sources)
-out=read('studio.html').replace('/*CSS*/',read('studio.css')).replace('<!--JS-->',''.join('<script>'+s+'</script>' for s in sources))
-Path('Trashonaut-Studio.html').write_text(out,encoding='utf8')
+import json, sys, subprocess
+
+root = Path(sys.argv[1])
+def read(path):
+    return Path(path).read_text(encoding="utf8")
+
+def bundle(tag, sha):
+    result = {}
+    for name in "track engine art sound launch game".split():
+        path = f"assets/{name}.js"
+        result[name] = subprocess.check_output(
+            ["git", "-C", str(root), "show", f"{sha}:{path}"]
+        ).decode("utf8")
+    return dict(tag=tag, sha=sha, files=result)
+
+engines = [bundle("v2.5.4","b669fa2edf26fadf59e8e3c2a4ba8734b81b1145"),
+           bundle("v2.5.3","d0148409f38930cbdc21676d923f447bc18d72dd")]
+template = read("studio.html").replace("/*CSS*/",read("studio.css"))
+data = json.dumps([engines,template,read("studio.js"),read("testdrive.js")]).replace("<",r"\u003c")
+page = read("shell.html").replace("/*BOOT*/","const studioData="+data+";\n"+read("versions.js"))
+Path("Trashonaut-Studio.html").write_text(page,encoding="utf8")
