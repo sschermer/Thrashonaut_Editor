@@ -84,7 +84,7 @@ function paintTrack(){
  const [g,w,h]=context(plot),[mini,mw,mh]=context(map),a=tr.index(origin),b=tr.index(origin+span);
  let low=Infinity,high=-Infinity,ml=Infinity,mhgt=-Infinity;
  for(let j=0;j<=w;j++){const v=tr.h(origin+span*j/w);low=min(low,v);high=max(high,v);const u=tr.h(doc.finish*j/w);ml=min(ml,u);mhgt=max(mhgt,u)}
- const center=drag?.center??(high+low)/2,sy=drag?.sy??min(9,(h-145)/max(12,high-low), (h-100)/max(10,(active?.maxAlt||0)*2));
+ const center=drag?.center??(high+low)/2,sy=drag?.sy??min(9,(h-145)/max(12,high-low), (h-100)/max(10,($('overlay').checked?active?.maxAlt||0:0)*2));
  X=x=>14+(x-origin)*(w-28)/span;Y=y=>h*.54-(y-center)*sy;M=x=>origin+(x-14)*span/(w-28);
  handles=[];g.font='12px Segoe UI, sans-serif';
  function stroke(ctx,col,width,points){ctx.beginPath();for(const [x,y] of points)ctx.lineTo(x,y);ctx.strokeStyle=col;ctx.lineWidth=width;ctx.stroke()}
@@ -158,7 +158,7 @@ plot.onpointermove=e=>{
 plot.onpointerup=e=>{
  const d=drag;drag=null;if(!d)return;
  if(d.changed)return commit(d.old);
- if(!d.moved){idx=d.i;if(!e.shiftKey)anchor=idx;render();ok()}
+ if(!d.moved){idx=d.mode==='point'?d.old[1]:d.i;if(!e.shiftKey)anchor=idx;render();ok()}
  else if(d.mode==='move'){
   const dest=drop;drop=-1;if(d.i<first()||d.i>last())idx=anchor=d.i;
   if(dest<first()||dest>last()+1)move(dest>last()?dest-sel().length:dest);else render()

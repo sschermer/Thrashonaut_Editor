@@ -133,7 +133,7 @@ const setup={gear:T.parts.map(()=>0),special:T.fresh().special,items:[-1,-1,-1],
   if(setup.custom){camY=r.h(r.x);zoom=nextZoom();firedAt=t-1;go('play')}
   audio.wake();draw()
  }
- on('play',play);
+ window.exitStudioTest=exit;on('play',play);
  function key(e){
   if(!window.testing)return;
   e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;

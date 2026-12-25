@@ -58,6 +58,14 @@ with sync_playwright() as pw:
  assert p.evaluate("state==='play'&&r.lab!=null&&r.x>=setup.x")
  p.keyboard.press('Escape')
  assert p.evaluate('!window.testing&&studio.reports.length===2')
- p.reload();assert p.evaluate('studio.doc')==obj
+ changed=p.evaluate('studio.doc')
+ assert changed['revision']==obj['revision']+1
+ assert changed['modules'][0]==obj['modules'][1] and changed['modules'][1]==obj['modules'][0]
+ p.reload();assert p.evaluate('studio.doc')==changed
+ assert p.evaluate('setup.custom===1&&setup.x>0&&setup.gear.every((v,i)=>v===T.cap(i))')
+ p.locator('#palette button').nth(3).drag_to(p.locator('#terrain'),target_position={'x':120,'y':100})
+ assert p.evaluate('studio.doc.modules.length')==len(changed['modules'])+1
+ p.click('#undo');assert p.evaluate('studio.doc')==changed
+ p.click('#play');p.keyboard.press('Escape')
  assert not errors,errors
  print('Windows manual flight, restart, free start and restore OK')
