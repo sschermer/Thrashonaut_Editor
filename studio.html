@@ -1,0 +1,23 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Trashonaut Studio</title>
+<style>/*CSS*/</style>
+<body>
+<div id="game" hidden><canvas></canvas><div>Leertaste · Katapult　 ← → · Pedale　 1–4 · Items　 P · Pause　 R · Neustart　 Esc · Zurück</div></div>
+<header><strong><i>◩</i> Trashonaut <em>Studio</em></strong><button id="new">Neu</button><button id="open">Öffnen</button><button id="save">↓ JSON speichern</button><span class="space"></span><button id="undo" title="Strg + Z">↶</button><button id="redo" title="Strg + Y">↷</button><button id="help">Hilfe</button><button class="hot" id="play">▶　Testflug　 F5</button></header>
+<main>
+<aside><h3>Bausteine</h3><div id="palette"></div><p>Ziehen zum Einfügen oder klicken für Einfügen nach Auswahl.</p>
+<button id="backup">Stand sichern</button> <button id="restore">Stand laden</button></aside>
+<section>
+<nav><b>Schrottplatz</b><span id="size"></span><span class="space"></span>Raster <select id="grid"><option value="0">Aus</option><option value="1">1 m</option><option value="5">5 m</option><option value="10">10 m</option></select><button id="out">−</button><button id="in">+</button><button id="fit">Gesamt</button></nav>
+<canvas id="terrain"></canvas><canvas id="map"></canvas>
+<nav id="actions"><button id="left">←</button><button id="right">→</button><button id="copy">Duplizieren</button><button id="mirror">Spiegeln</button><button id="delete">Löschen</button><span class="space"></span><button id="jump">⚑ Start hier</button></nav>
+<div id="message" role="status"></div>
+<article><nav><b>Testlabor</b><span class="space"></span><button id="config">Ausrüstung & Start</button><select id="count"><option>1</option><option>10</option><option>50</option><option>100</option></select><button id="sim" class="green">Simulieren</button></nav>
+<div id="presets"><button data-p="0">Grundmodell</button><button data-p="0.5">Halbe Stufen</button><button data-p="1">Vollausstattung</button><span id="summary"></span></div>
+<div id="stats">Teste die Strecke selbst oder simuliere Fahrten mit wechselnden Zufallswerten.</div>
+<button id="reports">Berichte & Vergleich</button> <label><input id="overlay" type="checkbox" checked> Flugbahnen anzeigen</label>
+</article></section>
+<aside><h3 id="title"></h3><div id="fields"></div><h3>Weltphysik</h3><div id="world"></div><p>Faktoren relativ zum Original. Die Strecke wird bei jeder Änderung geprüft.</p></aside>
+</main>
+<dialog id="modal"><nav><b id="heading"></b><span class="space"></span><button id="close">Schließen ×</button></nav><div id="content"></div></dialog>
+<input hidden id="file" type="file" accept=".json,application/json">
+<!--JS--></body></html>

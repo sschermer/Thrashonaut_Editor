@@ -1,0 +1,44 @@
+name: Windows Studio
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: sschermer/Trashonaut
+          ref: 1ce3fe19bcfd44f4384dfdcc29b821ac38884514
+          path: android
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Assemble offline editor
+        run: |
+          python build.py android
+          python -m pip install --quiet playwright
+      - name: Test Windows Chrome
+        env:
+          PYTHONUTF8: '1'
+        run: python smoke.py
+      - name: Publish tested HTML and verify public download
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          file=Trashonaut-Studio.html
+          tag=v0.1.0
+          sha256sum "$file" > "$file.sha256"
+          gh release create "$tag" "$file" "$file.sha256" --target "$GITHUB_SHA" --prerelease --title "Trashonaut Studio 0.1.0" --notes "Windows: HTML herunterladen und in Chrome oder Edge öffnen. Offline nutzbar. Streckenformat für Trashonaut 2.5.2."
+          curl -fsSL --retry 5 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$file" -o check.html
+          cmp "$file" check.html
