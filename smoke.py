@@ -46,7 +46,7 @@ with sync_playwright() as pw:
  with page.expect_file_chooser() as fc:p.click('#open')
  fc.value.set_files({'name':'test.json','mimeType':'application/json','buffer':path.read_bytes()})
  p.wait_for_function('studio.doc.physics.friction===3.5')
- assert obj.pop('engine')['tag']=='v2.5.4' and p.evaluate('studio.doc')==obj
+ assert obj['engine']['tag']=='v2.5.4' and p.evaluate('studio.doc')==obj
  print('Geometry, drag, fixed length, history, Android JSON OK')
  p.click('[data-p="1"]');p.select_option('#count','100');p.click('#sim')
  p.wait_for_function('studio.reports.length===1',timeout=90000)
@@ -85,5 +85,29 @@ with sync_playwright() as pw:
   assert p.evaluate('setup.noItems&&studio.reports.length>=3')
   p.click('#play');page.keyboard.press('Escape')
  print('Offline engine switch, paired simulation, profile and draft OK')
+ import subprocess, hashlib
+ sha='1ce3fe19bcfd44f4384dfdcc29b821ac38884514'
+ files={}
+ for n in 'track engine art sound launch game'.split():
+  key='assets/'+n+'.js'
+  files[key]=subprocess.check_output(['git','-C','android','show',sha+':'+key])
+ def reply(route):
+  url=route.request.url
+  if '/releases?' in url: route.fulfill(json=[dict(tag_name='v2.5.2',published_at='2026-12-24',prerelease=True)])
+  elif '/commits/' in url:route.fulfill(json=dict(sha=sha))
+  elif '/git/trees/' in url:route.fulfill(json=dict(tree=[dict(path=k,size=len(v),sha=hashlib.sha1(b'blob '+str(len(v)).encode()+bytes([0])+v).hexdigest()) for k,v in files.items()]))
+  else:route.fulfill(body=files[url.split(sha+'/')[1]])
+ page.route('https://api.github.com/**',reply)
+ page.route('https://raw.githubusercontent.com/**',reply)
+ p.click('#version');page.click('#check')
+ page.wait_for_function("document.querySelector('#choice').options.length>2")
+ page.select_option('#choice','v2.5.2');page.click('#activate')
+ page.wait_for_function("!document.querySelector('#activate').disabled")
+ print(page.inner_text('#status') if page.is_visible('#versions') else 'Switch OK')
+ assert editor().evaluate('engineInfo.tag')=='v2.5.2'
+ page.context.set_offline(True)
+ page.reload();p=editor()
+ assert p.evaluate('engineInfo.tag')=='v2.5.2' and p.evaluate('studio.doc')==changed
+ print('Mock GitHub with real 2.5.2 source and offline cache OK')
  assert not errors,errors
  print('Windows manual flight, restart, free start and restore OK')
