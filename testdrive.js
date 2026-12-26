@@ -32,7 +32,7 @@ const setup={noItems:false,gear:T.parts.map(()=>0),special:T.fresh().special,ite
   field(p,'Start',setup.custom,v=>{setup.custom=v;summary();configure()},[[0,'Katapult'],[1,'Freier Start']]);
   for(const [k,n,lo,hi] of startFields)if(k==='seed'||(k==='power'?!setup.custom:setup.custom))field(p,n,setup[k],v=>{setup[k]=v;summary()},null,lo,hi,k==='seed'?1:'any');
   p=group('Werkstatt');
-  T.parts.forEach(([n],i)=>field(p,n,setup.gear[i],v=>{
+  T.parts.forEach(([n],i)=>T.cap(i)&&field(p,n,setup.gear[i],v=>{
    setup.gear[i]=v;if(i===T.WING&&!v)setup.gear[T.DRIVE]=0;
    if(i===T.DRIVE&&v&&!setup.gear[T.WING])setup.gear[T.WING]=1;
    summary();if(i>=T.WING)configure()
@@ -47,7 +47,7 @@ const setup={noItems:false,gear:T.parts.map(()=>0),special:T.fresh().special,ite
  }
  $('noItems').onchange=e=>{setup.noItems=e.target.checked;summary()};on('config',configure);on('jump',()=>{setup.custom=1;setup.x=S.tr.starts[S.idx];summary();msg('Freier Start bei '+setup.x+' m')});
  $('overlay').onchange=S.paintTrack;
- function series(auto){return {schema:2,engine:engineInfo,auto,world:S.doc,setup:clone(setup),runs:[],maxAlt:0}}
+ function series(auto){return {strategy:auto?$("style").value:"Manuell",schema:2,engine:engineInfo,auto,world:S.doc,setup:clone(setup),runs:[],maxAlt:0}}
  function prepare(batch,n,auto){
   const v=batch.setup,track=auto?batch.track:S.tr,car=new T.Run(v.gear,v.seed+n,auto?()=>{}:eventMsg,track,v.special);
   if(auto||v.custom)car.launch(v.custom?1:v.power/100);
@@ -88,6 +88,14 @@ const setup={noItems:false,gear:T.parts.map(()=>0),special:T.fresh().special,ite
    second=series(true);second.world=clone(original);second.world.physics.friction=+$('other').value;
    try{second.track=Track.compile(second.world)}catch(e){return msg(e.message,true)}
   }
+  const queue=[];
+  if($('allStyles').checked){
+   if(second)return msg('Für alle fünf Strategien den Reibungsvergleich ausschalten.',true);
+   for(const option of $('style').options){
+    const run=series(true);run.track=S.tr;run.strategy=option.text;queue.push(run)
+   }
+   b=queue.shift()
+  }
   batch=first;
   function next(){
    if(first.cancel||original!==S.doc||window.testing){batch=null;$('sim').textContent='Simulieren';return}
@@ -95,17 +103,29 @@ const setup={noItems:false,gear:T.parts.map(()=>0),special:T.fresh().special,ite
    car.spawnAhead=()=>T.spawnLead(1080,z,z);
    while(!car.ended){
     const target=min(clamp(11.5-.085*abs(car.vx),4,10),208/(car.height+3));z+=(target-z)*(target<z?.095:.041);
-    const aim=car.height<6&&car.vy<0?car.s(car.x+car.vx*.12):Math.atan2(car.vy,car.vx)+.14;
-    const delta=T.norm(aim-car.a);car.pedal('L',!car.ground&&delta>.03);car.pedal('R',!car.ground&&delta<-.03,true);
+    const mode=b.strategy,ground=car.ground;
+    const slope=car.s(car.x+car.vx*.12);
+    const flow=Math.atan2(car.vy,car.vx);
+    const aim=car.height<5&&car.vy<0?slope:flow+(mode==='Rollen'?-.18:.14);
+    const delta=T.norm(aim-car.a);
+    car.thrust=!ground&&car.vx<42;
+    car.pedal('L',!ground&&delta>.03);
+    if(ground){
+     const ahead=car.track.at(car.x+max(5,car.vx*.45));
+     const jump=mode==='Maxisprünge'?1:mode==='Minisprünge'?.17:mode==='Gleiten'?.68:
+      mode==='Situativ'&&(slope>.12||ahead.event==='Schlamm'||ahead.surface==='Sand')?.47:0;
+     car.pedal('R',!!jump&&car.charge<jump&&car.vx>4,!jump||car.vx<=4)
+    }else car.pedal('R',delta<-.03,true);
     if(car.vx<18&&tick++%120===0){const slot=car.slots.findIndex(v=>v!=null);if(slot>=0)car.use(slot)}
     car.step();car.lab.record()
    }
    car.lab.done();
-   if(b.runs.length<total){$('sim').textContent='Abbrechen '+(second?(first===b?'A ':'B '):'')+b.runs.length+'/'+total;setTimeout(next,1)}
+   if(b.runs.length>=total&&queue.length){publish(b);b=queue.shift();setTimeout(next,1)}
+   else if(b.runs.length<total){$('sim').textContent='Abbrechen '+(second?(first===b?'A ':'B '):'')+b.runs.length+'/'+total;setTimeout(next,1)}
    else if(second&&b===first){b=second;setTimeout(next,1)}
    else{
     batch=null;$('sim').textContent='Simulieren';
-    if(!second)return publish(first);
+    if(!second)return publish(b);
     const delta=round(second.runs.reduce((sum,r,i)=>sum+r.best-first.runs[i].best,0)/total);
     const comparison={a:original.physics.friction,b:second.world.physics.friction,deltaMeters:delta};
     first.comparison=second.comparison=comparison;
@@ -137,7 +157,7 @@ const setup={noItems:false,gear:T.parts.map(()=>0),special:T.fresh().special,ite
    for(const [n,f] of [['Details',()=>details(b)],['↓ JSON',()=>download('Bericht-R'+b.world.revision,{...b,columns:['x','y','kmh','seconds']})]]){
     const el=document.createElement('button');el.textContent=n;el.onclick=f;buttons.append(el)
    }
-   row(tbl,[b.engine.tag,b.world.revision,b.world.physics.friction,b.setup.noItems?'Aus':'An',b.auto?'Auto':'Manuell',b.runs.length,avg,b.statistics.median,low+'–'+high,rate(b.world.portal)+' %',buttons])
+   row(tbl,[b.engine.tag,b.world.revision,b.world.physics.friction,b.setup.noItems?'Aus':'An',b.strategy,b.runs.length,avg,b.statistics.median,low+'–'+high,rate(b.world.portal)+' %',buttons])
   }details(reports[0])
  }
  on('reports',reportView);
@@ -159,10 +179,11 @@ const setup={noItems:false,gear:T.parts.map(()=>0),special:T.fresh().special,ite
   if(down&&k==='KeyP'){if(state==='play')pause();else if(state==='pause')resume();return}
   if(k==='Space'&&state==='launch'){if(down)windUp(performance.now());else releaseBand(performance.now());return}
   if(state!=='play')return;
+  if(k==='KeyS')r.thrust=down;
   if(k==='ArrowLeft'||k==='ArrowRight')r.pedal(k==='ArrowLeft'?'L':'R',down);
   if(down&&/^Digit[1-4]$/.test(k))r.use(+k.slice(-1)-1)
  }
- window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);
+ window.addEventListener('blur',()=>{if(window.testing&&r){r.thrust=false;r.pedal('L',false,true);r.pedal('R',false,true)}});window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);
  if(parent.bridge.profile)apply(parent.bridge.profile);else try{if(load('setup'))apply(load('setup'))}catch{}
  S.init();summary();window.readyForStudio=true
 })();

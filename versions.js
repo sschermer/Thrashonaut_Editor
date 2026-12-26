@@ -2,7 +2,7 @@
  const [built,template,editor,drive]=studioData, $=id=>document.getElementById(id);
  const api='https://api.github.com/repos/sschermer/Trashonaut',names=Object.keys(built[0].files);
  const packs=new Map(built.map(x=>[x.tag,x])), box=$('versions'),list=$('choice');
- const reports=[],say=s=>$('status').textContent=s;
+ const sessions=new Map(),reports=[],say=s=>$('status').textContent=s;
  let live,frame,busy=false;
  function pref(k,v){try{if(v!==undefined)localStorage.setItem('studio.'+k,v);return localStorage.getItem('studio.'+k)}catch{return null}}
  function cache(pack){
@@ -72,7 +72,9 @@
   const scripts=[...names.slice(0,-1).map(n=>files[n]),game,editor,drive];
   if(scripts.some(s=>/<\/script/i.test(s)))throw Error('Nicht unterstütztes Skriptformat');
   const old=frame?.contentWindow;
-  window.bridge={reports,engine:{tag,sha},draft:old?structuredClone(old.studio.doc):null,profile:old?structuredClone(old.setup):null,
+  const family=t=>/^v?2[.]/.test(t)?2:3;
+  if(old)sessions.set(family(live.tag),{draft:structuredClone(old.studio.doc),profile:structuredClone(old.setup)});
+  window.bridge={reports,engine:{tag,sha},...sessions.get(family(tag)),
    show(){box.showModal()}};
   return new Promise((resolve,reject)=>{
    const next=document.createElement('iframe');next.style.visibility='hidden';

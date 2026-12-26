@@ -46,7 +46,7 @@ with sync_playwright() as pw:
  with page.expect_file_chooser() as fc:p.click('#open')
  fc.value.set_files({'name':'test.json','mimeType':'application/json','buffer':path.read_bytes()})
  p.wait_for_function('studio.doc.physics.friction===3.5')
- assert obj['engine']['tag']=='v2.5.4' and p.evaluate('studio.doc')==obj
+ assert obj['engine']['tag']=='v3.0.0-beta.1' and p.evaluate('studio.doc')==obj
  print('Geometry, drag, fixed length, history, Android JSON OK')
  p.click('[data-p="1"]');p.select_option('#count','100');p.click('#sim')
  p.wait_for_function('studio.reports.length===1',timeout=90000)
@@ -77,11 +77,21 @@ with sync_playwright() as pw:
  assert p.evaluate('studio.reports[0].runs.map(r=>r.seed).every((s,i)=>s===studio.reports[1].runs[i].seed)&&studio.reports[1].world.physics.friction===4&&studio.doc.physics.friction===3.5')
  print(p.inner_text('#stats'))
  p.click('#play');assert p.evaluate('r.slots.every(i=>i==null)&&r.marker===studio.tr.markers.length');page.keyboard.press('Escape')
- for tag in ['v2.5.3','v2.5.4']:
+ p.uncheck('#pair');p.check('#allStyles');p.select_option('#count','1')
+ p.click('#sim');p.wait_for_function('new Set(studio.reports.slice(0,5).map(b=>b.strategy)).size===5 && studio.reports.slice(0,5).every(b=>b.auto)')
+ p.click('#play');page.keyboard.down('s');page.wait_for_timeout(150);assert p.evaluate('r.thrust&&r.engineLeft<T.drives[r.drive][3]');page.keyboard.up('s');page.keyboard.press('Escape')
+ p.locator('#groups button').first.click();assert p.evaluate('studio.doc.finish')==changed['finish']+250;p.click('#undo')
+ page.once('dialog',lambda dialog:dialog.accept())
+ p.locator('#groups button').last.click();assert p.evaluate('studio.doc.finish')==1000;p.click('#undo')
+ print('Fuel, groups, 1km course and five strategies OK')
+ modern=changed
+ for tag in ['v2.5.3','v2.5.4','v3.0.0-beta.1','v2.5.4']:
   p.click('#version');page.select_option('#choice',tag);page.click('#activate')
   page.wait_for_selector('#versions',state='hidden')
   p=editor()
-  assert p.evaluate('engineInfo.tag')==tag and p.evaluate('studio.doc')==changed
+  if tag=='v2.5.3':
+   p.check('#noItems');p.click('#copy');changed=p.evaluate('studio.doc')
+  assert p.evaluate('engineInfo.tag')==tag and p.evaluate('studio.doc')==(modern if tag.startswith('v3') else changed)
   assert p.evaluate('setup.noItems&&studio.reports.length>=3')
   p.click('#play');page.keyboard.press('Escape')
  print('Offline engine switch, paired simulation, profile and draft OK')
@@ -100,7 +110,7 @@ with sync_playwright() as pw:
  page.route('https://api.github.com/**',reply)
  page.route('https://raw.githubusercontent.com/**',reply)
  p.click('#version');page.click('#check')
- page.wait_for_function("document.querySelector('#choice').options.length>2")
+ page.wait_for_function("document.querySelector('#choice').options.length>3")
  page.select_option('#choice','v2.5.2');page.click('#activate')
  page.wait_for_function("!document.querySelector('#activate').disabled")
  print(page.inner_text('#status') if page.is_visible('#versions') else 'Switch OK')

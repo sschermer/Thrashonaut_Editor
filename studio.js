@@ -1,5 +1,5 @@
 (()=>{
-const $=id=>document.getElementById(id),copy=structuredClone,key='studio.v1.',on=(id,f)=>$(id).onclick=f;
+const $=id=>document.getElementById(id),copy=structuredClone,key=T.activeItems?'studio.v3.':'studio.v1.',on=(id,f)=>$(id).onclick=f;
 const msg=(s,bad=false)=>{$('message').textContent=s;$('message').className=bad?'error':''};
 const ok=()=>msg('✓ Geometrie gültig　·　Mausrad zoomt　·　Leere Fläche ziehen zum Verschieben');
 function saveLocal(k,v){try{localStorage.setItem(key+k,JSON.stringify(v))}catch{msg('Lokaler Speicher voll oder gesperrt. Bitte JSON speichern.',true)}}
@@ -37,6 +37,27 @@ on('backup',()=>{msg('Zwischenstand gesichert');saveLocal('backup',doc)});
 on('restore',()=>{const d=load('backup');if(d)replace(d);else msg('Kein Zwischenstand vorhanden',true)});
 const forms={Ebene:0,Hügel:5,Senke:-5,Rampe:6,Sprung:5,Krater:-6,Klippe:7,Hang:0};
 function shape(m,type){Object.assign(m,{type,height:forms[type],rise:type==='Hang'?6:0,peak:type==='Rampe'?.7:.5});return m}
+if(Track.events.includes('Brücke')){
+ const groups={
+  'Schwungrampe':[[150,-8,'Funde'],[100,5,'Sprungplatte']],
+  'Entscheidungssenke':[[150,-10,'Funde'],[150,9,'Brücke']],
+  'Waschbrett':Array.from({length:5},()=>[40,0,'Funde',2]),
+  'Landebahn':[[150,-5,'Förderband']],
+  'Schrotttunnel':[[50,0,'Ruhe'],[100,0,'Tunnel'],[50,0,'Öl']],
+  'Präzisionspassage':[[100,0,'Aufwind'],[100,2,'Kranhaken'],[150,-2,'Brücke']]
+ };
+ const host=$('groups');host.innerHTML='<h3>Modulgruppen</h3>';
+ const make=([length,rise,event,height=0])=>({...Track.initial().modules[0],length,rise,event,height,type:height?'Hügel':rise?'Hang':'Ebene',decor:'Keins'});
+ function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;host.append(b)}
+ for(const [name,rows] of Object.entries(groups))button(name,()=>change(a=>{
+  const i=last()+1;a.splice(i,0,...rows.map(make));return [i,i+rows.length-1]
+ }));
+ button('Teststrecke · 1 km',()=>{
+  if(!confirm('1 km Versuchsstrecke laden? Rückgängig mit Strg + Z.'))return;
+  const d=Track.initial();d.modules=['Ruhe','Sprungplatte','Öl','Brücke','Schlamm','Förderband','Aufwind','Tunnel','Magnetkran','Kranhaken'].map((e,i)=>make([100,[0,-3,3,0,0,-4,4,0,0,0][i],e,i===2?3:0]));
+  d.revision=1;d.finish=d.portal=1000;replace(d)
+ })
+}
 function add(type,i){change(a=>{a.splice(i,0,shape(Track.initial().modules[0],type));return [i]})}
 for(const type of Track.shapes){
  const b=document.createElement('button'),d=Track.initial();d.modules=[shape(d.modules[0],type)];d.portal=d.finish=100;
@@ -59,7 +80,7 @@ function field(parent,name,v,fn,opts,lo,hi,step='any'){
  el.setCustomValidity('');fn(value)
  };el.oninput=()=>el.setCustomValidity('');el.onkeydown=e=>{if(e.key==='Enter')el.blur()};l.append(el);parent.append(l);return el
 }
-const props=[['type','Form',Track.shapes],['length','Länge · m',null,20,500,1],['height','Wölbung · m',null,-50,50],['rise','Anstieg · m',null,-50,50],['peak','Scheitel · %',null,15,85],['surface','Belag',Object.keys(Track.surfaces)],['decor','Dekoration',Track.decor],['event','Ereignis',Track.events],['item','Item',T.items.map((a,i)=>[i,a[0]])]];
+const props=[['type','Form',Track.shapes],['length','Länge · m',null,20,500,1],['height','Wölbung · m',null,-50,50],['rise','Anstieg · m',null,-50,50],['peak','Scheitel · %',null,15,85],['surface','Belag',Object.keys(Track.surfaces)],['decor','Dekoration',Track.decor],['event','Ereignis',Track.events],['item','Item',T.items.map((a,i)=>[i,a[0]]).filter(([i])=>!T.activeItems||T.activeItems.includes(i))]];
 function render(){
  const m=ms()[idx],f=$('fields'),w=$('world');f.replaceChildren();w.replaceChildren();
  $('title').textContent=idx===anchor?'Modul '+(idx+1)+' · '+tr.starts[idx]+' m':'Module '+(first()+1)+' – '+(last()+1);
@@ -85,6 +106,7 @@ function paintTrack(){
  const [g,w,h]=context(plot),[mini,mw,mh]=context(map),a=tr.index(origin),b=tr.index(origin+span);
  let low=Infinity,high=-Infinity,ml=Infinity,mhgt=-Infinity;
  for(let j=0;j<=w;j++){const v=tr.h(origin+span*j/w);low=min(low,v);high=max(high,v);const u=tr.h(doc.finish*j/w);ml=min(ml,u);mhgt=max(mhgt,u)}
+ for(let j=a;j<=b;j++)if(tr.markers[j].deck)high=max(high,tr.markers[j].deck.top);
  const center=drag?.center??(high+low)/2,sy=drag?.sy??min(9,(h-145)/max(12,high-low), (h-100)/max(10,($('overlay').checked?active?.maxAlt||0:0)*2));
  X=x=>14+(x-origin)*(w-28)/span;Y=y=>h*.54-(y-center)*sy;M=x=>origin+(x-14)*span/(w-28);
  handles=[];g.font='12px Segoe UI, sans-serif';
@@ -93,6 +115,12 @@ function paintTrack(){
   const m=ms()[j],x=X(tr.starts[j]),width=X(m.length)-X(0),chosen=j>=first()&&j<=last();
   g.fillStyle=chosen?'#ffca641a':j%2?'#20324a55':'#17243555';g.fillRect(x,0,width,h);
   stroke(g,'#344358',1,[[x,0],[x,h]]);
+  const deck=tr.markers[j].deck;
+  if(deck){
+   const roof=Y(deck.top),l=X(deck.left),r=X(deck.right);
+   if(m.event==='Tunnel'){g.fillStyle='#06142588';g.fillRect(l,roof,r-l,Y(tr.h(tr.markers[j].x))-roof)}
+   stroke(g,'#68dcc1',4,[[l,Y(tr.h(deck.left))],[l,roof],[r,roof],[r,Y(tr.h(deck.right))]])
+  }
   if(width>42){g.fillStyle=chosen?'#ffca64':'#b2c7dc';g.fillText((j+1)+' · '+m.type,x+6,21,width-10);if(width>70)g.fillText(m.event,x+6,40,width-10)}
  }
  const step=[5,10,20,50,100,200,500,1000,2000,5000,10000].find(v=>v*w/span>59)||10000;
